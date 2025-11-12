@@ -207,6 +207,7 @@ void TaskExtrudeParameters::createSideControllers()
     m_side1.TaperAngle = &extrude->TaperAngle;
     m_side1.UpToFace = &extrude->UpToFace;
     m_side1.UpToShape = &extrude->UpToShape;
+    m_side1.UpToPoint = &extrude->UpToPoint;
 
     // --- Initialize Side 2 Controller ---
     m_side2.changeMode = ui->changeMode2;
@@ -233,6 +234,7 @@ void TaskExtrudeParameters::createSideControllers()
     m_side2.TaperAngle = &extrude->TaperAngle2;
     m_side2.UpToFace = &extrude->UpToFace2;
     m_side2.UpToShape = &extrude->UpToShape2;
+    m_side2.UpToPoint = &extrude->UpToPoint2;
 }
 
 void TaskExtrudeParameters::readValuesFromHistory()
@@ -447,6 +449,10 @@ void TaskExtrudeParameters::onSelectionChanged(const Gui::SelectionChanges& msg)
                 selectedFace(msg, sideCtrl);
                 break;
 
+            case SelectPoint:
+                selectedPoint(msg, sideCtrl);
+                break;
+
             case SelectReferenceAxis:
                 selectedReferenceAxis(msg);
                 break;
@@ -458,6 +464,9 @@ void TaskExtrudeParameters::onSelectionChanged(const Gui::SelectionChanges& msg)
     }
     else if (msg.Type == Gui::SelectionChanges::ClrSelection) {
         if (selectionMode == SelectFace) {
+            clearFaceName(sideCtrl.lineFaceName);
+        }
+        else if (selectionMode == SelectPoint) {
             clearFaceName(sideCtrl.lineFaceName);
         }
     }
@@ -527,6 +536,28 @@ void PartDesignGui::TaskExtrudeParameters::selectedFace(const Gui::SelectionChan
                                                         SideController& side)
 {
     QString refText = onAddSelection(msg, *side.UpToFace);
+
+    if (refText.length() > 0) {
+        QSignalBlocker block(side.lineFaceName);
+
+        side.lineFaceName->setText(refText);
+        side.lineFaceName->setProperty("FeatureName", QByteArray(msg.pObjectName));
+        side.lineFaceName->setProperty("FaceName", QByteArray(msg.pSubName));
+
+        // Turn off reference selection mode
+        side.buttonFace->setChecked(false);
+    }
+    else {
+        clearFaceName(side.lineFaceName);
+    }
+
+    setSelectionMode(None);
+}
+
+void PartDesignGui::TaskExtrudeParameters::selectedPoint(const Gui::SelectionChanges& msg,
+                                                         SideController& side)
+{
+    QString refText = onAddSelection(msg, *side.UpToPoint);
 
     if (refText.length() > 0) {
         QSignalBlocker block(side.lineFaceName);
@@ -826,6 +857,17 @@ void TaskExtrudeParameters::updateSideUI(const SideController& s,
             }
         }
     }
+    else if (sideMode == Mode::ToPoint) {
+        isOffsetVisible = true;
+        isFaceVisible = true;  // Reuse face selection widgets for point selection
+        if (setFocus) {
+            QMetaObject::invokeMethod(s.lineFaceName, "setFocus", Qt::QueuedConnection);
+            // Go into reference selection mode if no point has been selected yet
+            if (s.lineFaceName->property("FeatureName").isNull()) {
+                s.buttonFace->setChecked(true);
+            }
+        }
+    }
 
     // Apply visibility based on the logic above AND the parent visibility.
     // This single 'isParentVisible' check correctly hides all of Side 2's UI at once.
@@ -1067,7 +1109,14 @@ void TaskExtrudeParameters::onSelectFaceToggle(const bool checked, Side side)
     auto& sideCtrl = getSideController(side);
     if (checked) {
         handleLineFaceNameClick(sideCtrl.lineFaceName);
-        setSelectionMode(SelectFace, side);
+        // Check if we're in UpToPoint mode or UpToFace mode
+        std::string typeValue = sideCtrl.Type->getValueAsString();
+        if (typeValue == "UpToPoint") {
+            setSelectionMode(SelectPoint, side);
+        }
+        else {
+            setSelectionMode(SelectFace, side);
+        }
     }
     else {
         handleLineFaceNameNo(sideCtrl.lineFaceName);

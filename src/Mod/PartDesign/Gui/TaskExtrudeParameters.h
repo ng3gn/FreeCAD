@@ -92,6 +92,7 @@ public:
         ToFirst,
         ToFace,
         ToShape,
+        ToPoint,
     };
 
     enum SelectionMode {
@@ -99,6 +100,7 @@ public:
         SelectFace,
         SelectShape,
         SelectShapeFaces,
+        SelectPoint,
         SelectReferenceAxis
     };
 
@@ -145,6 +147,7 @@ protected:
         App::PropertyAngle* TaperAngle = nullptr;
         App::PropertyLinkSub* UpToFace = nullptr;
         App::PropertyLinkSubList* UpToShape = nullptr;
+        App::PropertyLinkSub* UpToPoint = nullptr;
     };
 
     SideController m_side1;
@@ -221,6 +224,7 @@ private:
 
     void selectedReferenceAxis(const Gui::SelectionChanges& msg);
     void selectedFace(const Gui::SelectionChanges& msg, SideController& side);
+    void selectedPoint(const Gui::SelectionChanges& msg, SideController& side);
     void selectedShape(const Gui::SelectionChanges& msg, SideController& side);
     void selectedShapeFace(const Gui::SelectionChanges& msg, SideController& side);
 

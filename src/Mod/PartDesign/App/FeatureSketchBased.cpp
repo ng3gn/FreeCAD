@@ -58,6 +58,7 @@
 #include "FeatureSketchBased.h"
 #include "DatumLine.h"
 #include "DatumPlane.h"
+#include "DatumPoint.h"
 #include "Mod/Part/App/Geometry.h"
 
 
@@ -74,8 +75,10 @@ ProfileBased::ProfileBased()
     ADD_PROPERTY_TYPE(Reversed, (0), "SketchBased", App::Prop_None, "Reverse extrusion direction");
     ADD_PROPERTY_TYPE(UpToFace, (nullptr), "Side1", (App::PropertyType)(App::Prop_None), "Face where feature will end");
     ADD_PROPERTY_TYPE(UpToShape, (nullptr), "Side1", (App::PropertyType)(App::Prop_None), "Shape where feature will end");
+    ADD_PROPERTY_TYPE(UpToPoint, (nullptr), "Side1", (App::PropertyType)(App::Prop_None), "Point where feature will end");
     ADD_PROPERTY_TYPE(UpToFace2, (nullptr), "Side2", (App::PropertyType)(App::Prop_None), "Face where feature will end");
     ADD_PROPERTY_TYPE(UpToShape2, (nullptr), "Side2", (App::PropertyType)(App::Prop_None), "Shape where feature will end");
+    ADD_PROPERTY_TYPE(UpToPoint2, (nullptr), "Side2", (App::PropertyType)(App::Prop_None), "Point where feature will end");
     ADD_PROPERTY_TYPE(AllowMultiFace, (false), "SketchBased", App::Prop_None, "Allow multiple faces in profile");
 }
 
@@ -737,6 +740,57 @@ int ProfileBased::getUpToShapeFromLinkSubList(TopoShape& upToShape, const App::P
     // create a unique shell with all selected faces
     upToShape = upToShape.makeElementCompound(faceList);
     return ret;
+}
+
+Base::Vector3d ProfileBased::getUpToPointFromLinkSub(const App::PropertyLinkSub& refPoint)
+{
+    App::DocumentObject* ref = refPoint.getValue();
+
+    if (!ref) {
+        throw Base::ValueError("SketchBased: No point selected");
+    }
+
+    // Handle PartDesign Datum Points
+    if (ref->isDerivedFrom<PartDesign::Point>()) {
+        PartDesign::Point* datumPoint = static_cast<PartDesign::Point*>(ref);
+        return datumPoint->getPoint();
+    }
+
+    // Handle regular vertices from shapes
+    const auto& subs = refPoint.getSubValues();
+
+    if (subs.empty() || subs[0].empty()) {
+        throw Base::ValueError("SketchBased: Up to point: No vertex specified");
+    }
+
+    TopoShape vertexShape = Part::Feature::getTopoShape(
+        ref,
+          Part::ShapeOption::NeedSubElement
+        | Part::ShapeOption::ResolveLink
+        | Part::ShapeOption::Transform,
+        subs[0].c_str());
+
+    if (!vertexShape.hasSubShape(TopAbs_VERTEX)) {
+        throw Base::ValueError("SketchBased: Up to point: Failed to extract vertex");
+    }
+
+    // Get the vertex and extract its coordinates
+    TopoDS_Shape shape = vertexShape.getShape();
+    TopoDS_Vertex vertex;
+
+    if (shape.ShapeType() == TopAbs_VERTEX) {
+        vertex = TopoDS::Vertex(shape);
+    } else {
+        // If not directly a vertex, find it in the shape
+        TopExp_Explorer exp(shape, TopAbs_VERTEX);
+        if (!exp.More()) {
+            throw Base::ValueError("SketchBased: Up to point: No vertex found");
+        }
+        vertex = TopoDS::Vertex(exp.Current());
+    }
+
+    gp_Pnt pnt = BRep_Tool::Pnt(vertex);
+    return Base::Vector3d(pnt.X(), pnt.Y(), pnt.Z());
 }
 
 void ProfileBased::getFaceFromLinkSub(TopoDS_Face& upToFace, const App::PropertyLinkSub& refFace)

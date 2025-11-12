@@ -73,6 +73,7 @@ void TaskPadParameters::translateModeList(QComboBox* box, int index)
     box->addItem(tr("To first"));
     box->addItem(tr("Up to face"));
     box->addItem(tr("Up to shape"));
+    box->addItem(tr("Up to point"));
     box->setCurrentIndex(index);
 }
 
@@ -119,6 +120,13 @@ void TaskPadParameters::onModeChanged(int index, Side side)
             break;
         case Mode::ToShape:
             sideCtrl.Type->setValue("UpToShape");
+            break;
+        case Mode::ToPoint:
+            sideCtrl.Type->setValue("UpToPoint");
+            if (sideCtrl.lineFaceName->text().isEmpty()) {
+                sideCtrl.buttonFace->setChecked(true);
+                handleLineFaceNameClick(sideCtrl.lineFaceName);  // sets placeholder text
+            }
             break;
     }
 

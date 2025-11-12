@@ -110,6 +110,7 @@ protected:
         double taperAngleDeg,
         App::PropertyLinkSub& upToFacePropHandle,  // e.g., &UpToFace or &UpToFace2
         App::PropertyLinkSubList& upToShapePropHandle,  // e.g., &UpToShape or &UpToShape2
+        App::PropertyLinkSub& upToPointPropHandle,  // e.g., &UpToPoint or &UpToPoint2
         gp_Dir dir,
         double offsetVal,
         bool makeFace,

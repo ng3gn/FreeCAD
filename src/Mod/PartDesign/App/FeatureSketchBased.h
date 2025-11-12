@@ -61,6 +61,9 @@ public:
     /// Shape to extrude up to
     App::PropertyLinkSubList UpToShape;
     App::PropertyLinkSubList UpToShape2;
+    /// Point to extrude up to
+    App::PropertyLinkSub UpToPoint;
+    App::PropertyLinkSub UpToPoint2;
 
     App::PropertyBool AllowMultiFace;
 
@@ -166,6 +169,9 @@ protected:
     /// Create a shape with shapes and faces from a given LinkSubList
     /// return 0 if almost one full shape is selected else the face count
     static int getUpToShapeFromLinkSubList(TopoShape& upToShape, const App::PropertyLinkSubList& refShape);
+
+    /// Extract a point from a given LinkSub (supports Datum Points and vertices)
+    static Base::Vector3d getUpToPointFromLinkSub(const App::PropertyLinkSub& refPoint);
 
     /// Find a valid face to extrude up to
     static void getUpToFace(TopoShape& upToFace,

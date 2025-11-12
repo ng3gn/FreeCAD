@@ -25,9 +25,11 @@
 # include <Mod/Part/App/FCBRepAlgoAPI_Fuse.h>
 # include <BRep_Builder.hxx>
 # include <BRepFeat_MakePrism.hxx>
+# include <BRepGProp.hxx>
 # include <BRepPrimAPI_MakePrism.hxx>
 # include <gp_Dir.hxx>
 # include <gp_Ax2.hxx>
+# include <GProp_GProps.hxx>
 # include <Precision.hxx>
 # include <TopExp_Explorer.hxx>
 # include <TopoDS_Compound.hxx>
@@ -189,6 +191,7 @@ void FeatureExtrude::updateProperties()
     bool isTaper1Visible = false;
     bool isUpToFace1Enabled = false;
     bool isUpToShape1Enabled = false;
+    bool isUpToPoint1Enabled = false;
     bool isOffset1Enabled = false;
 
     bool isType2Enabled = false;
@@ -196,6 +199,7 @@ void FeatureExtrude::updateProperties()
     bool isTaper2Visible = false;
     bool isUpToFace2Enabled = false;
     bool isUpToShape2Enabled = false;
+    bool isUpToPoint2Enabled = false;
     bool isOffset2Enabled = false;
 
     bool currentAlongSketchNormalEnabled = false;
@@ -205,6 +209,7 @@ void FeatureExtrude::updateProperties()
                                        bool& taperVisible,
                                        bool& upToFaceEnabled,
                                        bool& upToShapeEnabled,
+                                       bool& upToPointEnabled,
                                        bool& localAlongSketchNormal,
                                        bool& localOffset) {
         if (method == "Length") {
@@ -218,6 +223,10 @@ void FeatureExtrude::updateProperties()
         }
         else if (method == "UpToShape") {
             upToShapeEnabled = true;
+            localOffset = true;
+        }
+        else if (method == "UpToPoint") {
+            upToPointEnabled = true;
             localOffset = true;
         }
         else if (method == "UpToLast" || method == "UpToFirst") {
@@ -235,6 +244,7 @@ void FeatureExtrude::updateProperties()
                                 isTaper1Visible,
                                 isUpToFace1Enabled,
                                 isUpToShape1Enabled,
+                                isUpToPoint1Enabled,
                                 side1ASN,
                                 isOffset1Enabled);
         currentAlongSketchNormalEnabled = side1ASN;
@@ -248,6 +258,7 @@ void FeatureExtrude::updateProperties()
                                 isTaper1Visible,
                                 isUpToFace1Enabled,
                                 isUpToShape1Enabled,
+                                isUpToPoint1Enabled,
                                 side1ASN,
                                 isOffset1Enabled);
 
@@ -257,6 +268,7 @@ void FeatureExtrude::updateProperties()
                                 isTaper2Visible,
                                 isUpToFace2Enabled,
                                 isUpToShape2Enabled,
+                                isUpToPoint2Enabled,
                                 side2ASN,
                                 isOffset2Enabled);
 
@@ -269,6 +281,7 @@ void FeatureExtrude::updateProperties()
                                 isTaper1Visible,
                                 isUpToFace1Enabled,
                                 isUpToShape1Enabled,
+                                isUpToPoint1Enabled,
                                 symASN,
                                 isOffset1Enabled);
         currentAlongSketchNormalEnabled = symASN;
@@ -278,6 +291,7 @@ void FeatureExtrude::updateProperties()
     TaperAngle.setReadOnly(!isTaper1Visible);
     UpToFace.setReadOnly(!isUpToFace1Enabled);
     UpToShape.setReadOnly(!isUpToShape1Enabled);
+    UpToPoint.setReadOnly(!isUpToPoint1Enabled);
     Offset.setReadOnly(!isOffset1Enabled);
 
     Type2.setReadOnly(!isType2Enabled);
@@ -285,6 +299,7 @@ void FeatureExtrude::updateProperties()
     TaperAngle2.setReadOnly(!isTaper2Visible);
     UpToFace2.setReadOnly(!isUpToFace2Enabled);
     UpToShape2.setReadOnly(!isUpToShape2Enabled);
+    UpToPoint2.setReadOnly(!isUpToPoint2Enabled);
     Offset2.setReadOnly(!isOffset2Enabled);
 
     AlongSketchNormal.setReadOnly(!currentAlongSketchNormalEnabled);
@@ -453,7 +468,7 @@ App::DocumentObjectExecReturn* FeatureExtrude::buildExtrusion(ExtrudeOptions opt
 
         if (Sidemethod == "One side") {
             TopoShape prism1 = generateSingleExtrusionSide(sketchshape,
-                method, L, taper1, UpToFace, UpToShape,
+                method, L, taper1, UpToFace, UpToShape, UpToPoint,
                 dir, offset1, makeface, base);
             prisms.push_back(prism1);
         }
@@ -472,6 +487,7 @@ App::DocumentObjectExecReturn* FeatureExtrude::buildExtrusion(ExtrudeOptions opt
                                                                    taper1,
                                                                    UpToFace,
                                                                    UpToShape,
+                                                                   UpToPoint,
                                                                    dir,
                                                                    offset1,
                                                                    makeface,
@@ -488,6 +504,7 @@ App::DocumentObjectExecReturn* FeatureExtrude::buildExtrusion(ExtrudeOptions opt
                                                                    taper1,
                                                                    UpToFace,
                                                                    UpToShape,
+                                                                   UpToPoint,
                                                                    dir2,
                                                                    offset1,
                                                                    makeface,
@@ -512,6 +529,7 @@ App::DocumentObjectExecReturn* FeatureExtrude::buildExtrusion(ExtrudeOptions opt
                                                                    taper1,
                                                                    UpToFace,
                                                                    UpToShape,
+                                                                   UpToPoint,
                                                                    dir,
                                                                    offset1,
                                                                    makeface,
@@ -524,7 +542,7 @@ App::DocumentObjectExecReturn* FeatureExtrude::buildExtrusion(ExtrudeOptions opt
             else {
                 // For "UpToFace", "UpToShape", etc., mirror the result.
                 TopoShape prism1 = generateSingleExtrusionSide(sketchshape,
-                    method, L, taper1, UpToFace, UpToShape,
+                    method, L, taper1, UpToFace, UpToShape, UpToPoint,
                     dir, offset1, makeface, base);
                 prisms.push_back(prism1);
 
@@ -562,6 +580,7 @@ App::DocumentObjectExecReturn* FeatureExtrude::buildExtrusion(ExtrudeOptions opt
                                                                0.0,
                                                                UpToFace2,
                                                                UpToShape2,
+                                                               UpToPoint2,
                                                                dir2,
                                                                offset2,
                                                                makeface,
@@ -582,6 +601,7 @@ App::DocumentObjectExecReturn* FeatureExtrude::buildExtrusion(ExtrudeOptions opt
                                                                0.0,
                                                                UpToFace,
                                                                UpToShape,
+                                                               UpToPoint,
                                                                dir,
                                                                offset1,
                                                                makeface,
@@ -597,6 +617,7 @@ App::DocumentObjectExecReturn* FeatureExtrude::buildExtrusion(ExtrudeOptions opt
                                                                taper1,
                                                                UpToFace,
                                                                UpToShape,
+                                                               UpToPoint,
                                                                dir,
                                                                offset1,
                                                                makeface,
@@ -612,6 +633,7 @@ App::DocumentObjectExecReturn* FeatureExtrude::buildExtrusion(ExtrudeOptions opt
                                                                taper2,
                                                                UpToFace2,
                                                                UpToShape2,
+                                                               UpToPoint2,
                                                                dir2,
                                                                offset2,
                                                                makeface,
@@ -742,6 +764,7 @@ TopoShape FeatureExtrude::generateSingleExtrusionSide(const TopoShape& sketchsha
                                                       double taperAngleDeg,
                                                       App::PropertyLinkSub& upToFacePropHandle,
                                                       App::PropertyLinkSubList& upToShapePropHandle,
+                                                      App::PropertyLinkSub& upToPointPropHandle,
                                                       gp_Dir dir,
                                                       double offsetVal,
                                                       bool makeFace,
@@ -804,6 +827,37 @@ TopoShape FeatureExtrude::generateSingleExtrusionSide(const TopoShape& sketchsha
             if (method == "UpToShape" && faceCount > 1) {
                 throw Base::RuntimeError("Extrude: Unable to reach the selected shape, please select faces");
             }
+        }
+    }
+    else if (method == "UpToPoint") {
+        // Get the point coordinates from the LinkSub
+        Base::Vector3d point = getUpToPointFromLinkSub(upToPointPropHandle);
+
+        // Get a reference point on the sketch plane
+        // We'll use the center of mass of the sketch shape
+        GProp_GProps props;
+        BRepGProp::LinearProperties(sketchshape.getShape(), props);
+        gp_Pnt sketchPlanePnt = props.CentreOfMass();
+
+        // Calculate the vector from sketch plane to the target point
+        gp_Vec vecToPoint(sketchPlanePnt, gp_Pnt(point.x, point.y, point.z));
+
+        // Project this vector onto the extrusion direction to get the distance
+        double distance = vecToPoint.Dot(gp_Vec(dir));
+
+        if (distance < Precision::Confusion()) {
+            throw Base::ValueError("SketchBased: Up to point: Point must be in front of the sketch plane along extrusion direction");
+        }
+
+        // Add the offset
+        distance += offsetVal;
+
+        // Create a simple prism with the calculated distance
+        try {
+            prism.makeElementPrism(sketchshape, distance * gp_Vec(dir));
+        }
+        catch (Standard_Failure&) {
+            return prism;
         }
     }
     else if (method == "Length" || method == "ThroughAll") {

@@ -259,6 +259,117 @@ class TestPad(unittest.TestCase):
         self.Doc.recompute()
         self.assertAlmostEqual(self.Pad.Shape.Volume, 1.5)
 
+    def testPadToPointCase(self):
+        """Test padding up to a datum point"""
+        self.Body = self.Doc.addObject('PartDesign::Body','Body')
+        # Create a datum point at z=2
+        self.DatumPoint = self.Doc.addObject('PartDesign::Point','DatumPoint')
+        self.Body.addObject(self.DatumPoint)
+        self.DatumPoint.Placement = Base.Placement(Base.Vector(0, 0, 2), Base.Rotation())
+        self.Doc.recompute()
+        # Create a sketch on XY plane
+        self.PadSketch = self.Doc.addObject('Sketcher::SketchObject', 'SketchPad')
+        self.Body.addObject(self.PadSketch)
+        TestSketcherApp.CreateRectangleSketch(self.PadSketch, (0, 0), (1, 1))
+        self.Doc.recompute()
+        # Create pad up to the datum point
+        self.Pad = self.Doc.addObject("PartDesign::Pad", "Pad")
+        self.Body.addObject(self.Pad)
+        self.Pad.Profile = self.PadSketch
+        self.Pad.Type = 6  # UpToPoint
+        self.Pad.UpToPoint = (self.DatumPoint, [''])
+        self.Doc.recompute()
+        # Should extrude to z=2, creating a volume of 1*1*2 = 2.0
+        self.assertAlmostEqual(self.Pad.Shape.Volume, 2.0)
+
+    def testPadToVertexCase(self):
+        """Test padding up to a vertex on another shape"""
+        self.Body = self.Doc.addObject('PartDesign::Body','Body')
+        # Create first pad - a reference shape with vertices at known positions
+        self.PadSketch = self.Doc.addObject('Sketcher::SketchObject', 'SketchPad')
+        self.Body.addObject(self.PadSketch)
+        # Rectangle from (2,2) to (3,3) - offset from origin
+        TestSketcherApp.CreateRectangleSketch(self.PadSketch, (2, 2), (1, 1))
+        self.Doc.recompute()
+        self.Pad = self.Doc.addObject("PartDesign::Pad", "Pad")
+        self.Body.addObject(self.Pad)
+        self.Pad.Profile = self.PadSketch
+        self.Pad.Length = 5  # Height to z=5
+        self.Doc.recompute()
+        # Now the top-right vertex is at (3, 3, 5)
+
+        # Create second sketch on XY plane at a different location
+        self.PadSketch1 = self.Doc.addObject('Sketcher::SketchObject', 'SketchPad1')
+        self.Body.addObject(self.PadSketch1)
+        # Small rectangle from (2.2, 2.2) to (2.7, 2.7) - inside the footprint
+        TestSketcherApp.CreateRectangleSketch(self.PadSketch1, (2.2, 2.2), (0.5, 0.5))
+        self.Doc.recompute()
+
+        # Create second pad up to a top vertex of the first pad
+        self.Pad1 = self.Doc.addObject("PartDesign::Pad", "Pad1")
+        self.Body.addObject(self.Pad1)
+        self.Pad1.Profile = self.PadSketch1
+        self.Pad1.Type = 6  # UpToPoint
+        # Vertex8 is at (2.00, 2.00, 5.00) - a top vertex at z=5
+        self.Pad1.UpToPoint = (self.Pad, ["Vertex8"])
+        self.Doc.recompute()
+        # First pad: 1*1*5 = 5.0
+        # Second pad footprint is inside first pad, so no new volume added
+        # Total volume = 5.0
+        self.assertAlmostEqual(self.Pad1.Shape.Volume, 5.0)
+
+    def testPadToPointWithOffset(self):
+        """Test padding up to a datum point with an offset"""
+        self.Body = self.Doc.addObject('PartDesign::Body','Body')
+        self.DatumPoint = self.Doc.addObject('PartDesign::Point','DatumPoint')
+        self.Body.addObject(self.DatumPoint)
+        # Place point at z=5
+        self.DatumPoint.Placement = Base.Placement(Base.Vector(0, 0, 5), Base.Rotation())
+        self.Doc.recompute()
+
+        self.PadSketch = self.Doc.addObject('Sketcher::SketchObject', 'SketchPad')
+        self.Body.addObject(self.PadSketch)
+        TestSketcherApp.CreateRectangleSketch(self.PadSketch, (0, 0), (1, 1))
+        self.Doc.recompute()
+
+        self.Pad = self.Doc.addObject("PartDesign::Pad", "Pad")
+        self.Body.addObject(self.Pad)
+        self.Pad.Profile = self.PadSketch
+        self.Pad.Type = 6  # UpToPoint
+        self.Pad.UpToPoint = (self.DatumPoint, [''])
+        # Add 2mm offset beyond the point
+        self.Pad.Offset = 2.0
+        self.Doc.recompute()
+        # Should pad to z=5 + 2 = 7
+        self.assertAlmostEqual(self.Pad.Shape.Volume, 7.0)
+
+    def testPadToPointWithTaper(self):
+        """Test padding up to a datum point with taper angle"""
+        self.Body = self.Doc.addObject('PartDesign::Body','Body')
+        self.DatumPoint = self.Doc.addObject('PartDesign::Point','DatumPoint')
+        self.Body.addObject(self.DatumPoint)
+        # Place point at z=4
+        self.DatumPoint.Placement = Base.Placement(Base.Vector(0, 0, 4), Base.Rotation())
+        self.Doc.recompute()
+
+        self.PadSketch = self.Doc.addObject('Sketcher::SketchObject', 'SketchPad')
+        self.Body.addObject(self.PadSketch)
+        TestSketcherApp.CreateRectangleSketch(self.PadSketch, (0, 0), (2, 2))
+        self.Doc.recompute()
+
+        self.Pad = self.Doc.addObject("PartDesign::Pad", "Pad")
+        self.Body.addObject(self.Pad)
+        self.Pad.Profile = self.PadSketch
+        self.Pad.Type = 6  # UpToPoint
+        self.Pad.UpToPoint = (self.DatumPoint, [''])
+        # Add small taper angle (5 degrees)
+        self.Pad.TaperAngle = 5.0
+        self.Doc.recompute()
+        # With taper, the volume should be less than the straight extrusion (2*2*4=16)
+        # Just verify it computed successfully and has reasonable volume
+        self.assertGreater(self.Pad.Shape.Volume, 10.0)
+        self.assertLess(self.Pad.Shape.Volume, 16.0)
+
     def tearDown(self):
         #closing doc
         FreeCAD.closeDocument("PartDesignTestPad")
